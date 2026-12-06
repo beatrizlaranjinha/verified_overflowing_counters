@@ -1,0 +1,13 @@
+# Java
+*.class
+*.jar
+out/
+build/
+
+# macOS
+.DS_Store
+
+# IDEs
+.idea/
+.vscode/
+.zed/
