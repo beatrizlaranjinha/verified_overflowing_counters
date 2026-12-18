@@ -74,12 +74,39 @@ class Counter {
     }
 }
 
+//Exercise 3:
+// Helper Predicate:
+/*@ predicate SingleCounterInv(unit a, Counter c; unit n) =
+    n == unit &*& c.val |-> ?v &*& c.limit |-> ?l &*& c.overflow |-> ?o
+    &*& CounterInv(c, v, l, o);
+@*/
+
+/*@ predicate CounterSeqInv(CounterSequence seq, int n, int cap;) =
+    seq.numCounters |-> n &*& seq.capacity |-> cap &*& seq.counters |-> ?c 
+    &*& c != null &*& cap > 0 &*& n >= 0 &*& n <= cap &*& cap == c.length
+    &*& array_slice_deep(c, 0, n, SingleCounterInv, unit, _, _)
+    &*& array_slice(c, n + 1, cap, _);
+@*/
+
+/* 
+Helper predicate for exercise 4
+(the array_slice in the constructor 
+that takes arr as input)
+*/
+
+//@ predicate GreaterThanZero(unit a, int n; unit b) = b == unit &*& n > 0;
+ 
 public class CounterSequence {
     private Counter[] counters;
     private int numCounters;
     private int capacity;
 
+    
+//All specifications below constitute Exercise 4:
+    
     public CounterSequence(int cap)
+    //@ requires cap > 0;
+    //@ ensures CounterSeqInv(this, 0, cap);
     {
         this.numCounters = 0;
         this.capacity = cap;
@@ -87,6 +114,8 @@ public class CounterSequence {
     }
 
     public CounterSequence(int[] arr)
+    //@ requires arr.length > 0 &*& array_slice_deep(arr, 0, arr.length, GreaterThanZero, unit, _, _);
+    //@ ensures CounterSeqInv(this, 0, arr.length);
     {
         this.counters = new Counter[arr.length];
         this.numCounters = arr.length;
@@ -94,6 +123,11 @@ public class CounterSequence {
 
         int i = 0;
         while (i < counters.length)
+        /*@ invariant this.counters |-> ?c         
+        &*& i >= 0 &*& i < arr.length
+        &*& array_slice_deep(c, 0, i, SingleCounterInv, unit, _, _)
+        &*& array_slice(arr, 0, arr.length, _);
+        @*/
         {
             Counter p = new Counter(0, arr[i]);
             counters[i] = p;
@@ -103,16 +137,28 @@ public class CounterSequence {
     }
 
     public int length()
+    //@ requires CounterSeqInv(this, this.numCounters, this.capacity);
+    //@ ensures CounterSeqInv(this, this.numCounters, this.capacity);
     {
         return this.numCounters;
     }
 
     public int capacity()
+    //@ requires CounterSeqInv(this, this.numCounters, this.capacity);
+    //@ ensures CounterSeqInv(this, this.numCounters, this.capacity);
     {
         return this.capacity;
     }
 
+    
     public int getCounter(int i)
+    /*@ 
+    requires CounterSeqInv(this, this.numCounters, this.capacity)
+    &*& i >= 0 &*& i < this.numCounters;
+    @*/
+    /*@ ensures CounterSeqInv(this, this.numCounters, this.capacity)
+     &*& result > 0;
+     @*/
     {
         int res = counters[i].getVal();
 
@@ -120,6 +166,9 @@ public class CounterSequence {
     }
 
     public int addCounter(int limit)
+    //@ requires CounterSeqInv(this, this.numCounters, this.capacity);
+    //@ ensures CounterSeqInv(this, this.numCounters + 1, this.capacity);
+
     {
         Counter p = new Counter(0, limit);
         this.counters[numCounters++] = p;
@@ -127,6 +176,8 @@ public class CounterSequence {
     }
 
     public void remCounter(int pos)
+    //@ requires CounterSeqInv(this, this.numCounters, this.capacity);
+    //@ ensures CounterSeqInv(this, this.numCounters - 1, this.capacity);
     {
         if (pos < this.numCounters - 1) {
             this.counters[pos] =
@@ -138,6 +189,8 @@ public class CounterSequence {
     }
 
     public void remCounterOP(int pos)
+    //@ requires CounterSeqInv(this, this.numCounters, this.capacity);
+    //@ ensures CounterSeqInv(this, this.numCounters, this.capacity);
     {
         int i = pos;
 
@@ -153,11 +206,21 @@ public class CounterSequence {
     }
 
     public void increment(int i, int val)
+    /*@
+    requires CounterSeqInv(this, this.numCounters, this.capacity) 
+    &*& i >= 0 &*& i < this.numCounters;
+    @*/
+    //@ ensures CounterSeqInv(this, this.numCounters, this.capacity);
     {
         this.counters[i].incr(val);
     }
 
     public void decrement(int i, int val)
+    /*@
+    requires CounterSeqInv(this, this.numCounters, this.capacity) 
+    &*& i >= 0 &*& i < this.numCounters;
+    @*/
+    //@ ensures CounterSeqInv(this, this.numCounters, this.capacity);
     {
         this.counters[i].decr(val);
     }
