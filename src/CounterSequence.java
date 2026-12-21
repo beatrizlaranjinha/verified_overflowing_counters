@@ -80,11 +80,17 @@ class Counter {
     n == unit &*& c != null &*& CounterInv(c, ?v, ?l, ?o);
 @*/
 
+/*
+ all counters from 0 to n - 1 are valid,
+ all counters from n to cap are null
+ */
 /*@ predicate CounterSeqInv(CounterSequence seq, int n, int cap;) =
     seq.numCounters |-> n &*& seq.capacity |-> cap &*& seq.counters |-> ?c 
     &*& c != null &*& cap > 0 &*& n >= 0 &*& n <= cap &*& cap == c.length
     &*& array_slice_deep(c, 0, n, SingleCounterInv, unit, _, _)
-    &*& array_slice(c, n, cap, _);
+    //to bea: lecture 10, slide 71 VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV
+    &*& array_slice(c, n, c.length, ?rest) &*& all_eq(rest, null) == true;
+
 @*/
 
 /* 
@@ -125,7 +131,6 @@ public class CounterSequence {
         /*@ invariant this.counters |-> ?c         
         &*& c != null
         &*& arr.length == c.length
-        &*& i >= 0 
         //every counter we have already initialied is valid
         &*& array_slice_deep(c, 0, i, SingleCounterInv, unit, _, _)
         //every counter we have not yet initialized is null
@@ -158,19 +163,16 @@ public class CounterSequence {
 
     
     public int getCounter(int i)
-    //@ requires CounterSeqInv(this, ?n, ?c) &*& i >= 0 &*& i < n; 
-    //@ ensures CounterSeqInv(this, n, c) &*& result >= 0;
+    //@ requires CounterSeqInv(this, ?n, ?cap) &*& i >= 0 &*& i < n; 
+    //@ ensures CounterSeqInv(this, n, cap) &*& result >= 0;
     {
-        //@ open CounterSeqInv(this, n, c);
         int res = counters[i].getVal();
-        //@ open SingleCounterInv(unit, counters[i], unit);
-        //@ open CounterInv(counters[i], ?v, ?l, ?o);
-        
+        //@open CounterInv(?p, res, ?l, ?o);
         return res;
     }
 
     public int addCounter(int limit)
-    //@ requires CounterSeqInv(this, ?n, ?c);
+    //@ requires CounterSeqInv(this, ?n, ?c) &*& limit > 0 &*& n < c;
     //@ ensures CounterSeqInv(this, n + 1, c);
 
     {
@@ -180,7 +182,7 @@ public class CounterSequence {
     }
 
     public void remCounter(int pos)
-    //@ requires CounterSeqInv(this, ?n, ?c);
+    //@ requires CounterSeqInv(this, ?n, ?c) &*& n > 0 &*& pos >= 0 &*& pos < n;
     //@ ensures CounterSeqInv(this, n - 1, c);
     {
         if (pos < this.numCounters - 1) {
@@ -193,13 +195,28 @@ public class CounterSequence {
     }
 
     public void remCounterOP(int pos)
-    //@ requires CounterSeqInv(this, ?n, ?c);
+    //@ requires CounterSeqInv(this, ?n, ?c) &*& n > 0 &*& pos >= 0 &*& pos < n;
     //@ ensures CounterSeqInv(this, n - 1, c);
     {
         int i = pos;
 
         this.counters[pos] = null;
+        /*
+         all the counters up to i are valid,
+         the counter at position i is null,
+         all the counters from i + 1 to n are valid
+         and all the counters from n to the end are null
+         (and some other checks to ensure CounterSeqInv still holds)
+         */
         while (i < this.numCounters - 1)
+        /*@ invariant this.numCounters |-> n
+        &*& this.counters |-> ?co &*& co != null
+        &*& co.length == c
+        &*& array_slice_deep(co, 0, i, SingleCounterInv, unit, _, _)
+        &*& co[i] |-> ?ci &*& ci == null
+        &*& array_slice_deep(co, i + 1, n, SingleCounterInv, unit, _, _)
+        &*& array_slice(co, n, co.length, ?rest) &*& all_eq(rest, null) == true;
+        @*/
         {
             this.counters[i] = this.counters[i+1];
             this.counters[i+1] = null;
@@ -209,15 +226,30 @@ public class CounterSequence {
         this.numCounters--;
     }
 
+    
     public void increment(int i, int val)
-    //@ requires CounterSeqInv(this, ?n, ?c) &*& i >= 0 &*& i < c;
+    /*
+     this requires the usual CounterSeqInv, and that the
+     counter on position i meets the requirement in incr() that states
+     that oldVal + v <= 2147483647
+     */
+    /*@ 
+     requires CounterSeqInv(this, ?n, ?c) 
+     &*& i >= 0 &*& i < n 
+     &*& val > 0
+     &*& this.counters |-> ?co &*& co != null
+     &*& co[i] |-> ?coi &*& coi != null
+     &*& CounterInv(coi, ?oldVal, ?l, ?of)
+     &*& oldVal + val <= 2147483647;
+    @*/
     //@ ensures CounterSeqInv(this, n, c);
     {
         this.counters[i].incr(val);
     }
+    
 
     public void decrement(int i, int val)
-    //@ requires CounterSeqInv(this, ?n, ?c) &*& i >= 0 &*& i < c;
+    //@ requires CounterSeqInv(this, ?n, ?c) &*& i >= 0 &*& i < n &*& val > 0;
     //@ ensures CounterSeqInv(this, n, c);
     {
         this.counters[i].decr(val);
