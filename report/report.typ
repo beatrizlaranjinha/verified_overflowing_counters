@@ -30,7 +30,10 @@
   #v(0.15em)
   #text(size: 9.4pt)[Handout 3 · December 2026]
   #v(0.15em)
-  #text(size: 9pt)[Beatriz Morais Laranjinha]
+  #text(size: 9pt)[Beatriz Morais Laranjinha · 79262]
+
+  #text(size: 9pt)[Guilherme Neto · 76803]
+
 ]
 #v(0.6em)
 
@@ -146,13 +149,272 @@ Neither the limit nor the overflow flag changes. Therefore, the representation i
 
 == Exercise $hat(3, hat: "santa")$
 <exercise-3>
+This exercise concerns the creation of predicates that help verify a `CounterSequence`. We started by following the handout's suggestion and implementing a helper predicate: 
+<single-counter-inv>
+```java
+/*@ predicate SingleCounterInv(unit a, Counter c; unit n) =
+    n == unit &*& c != null &*& CounterInv(c, ?v, ?l, ?o);
+@*/
+```
+This is useful for the next predicate, as this represents the fact that the caller possesses a valid `Counter` with its appropriate fields; namely, the counter that is held is not `null`, and it matches all aspects of `CounterInv` (the latter represented by a direct call to the predicate).
 
+\
+Furthermore, we define a predicate for an entire sequence of counters, which makes use of the predicate above:
+```java
+/*@ predicate CounterSeqInv(CounterSequence seq, int n, int cap;) =
+    seq.numCounters |-> n &*& seq.capacity |-> cap &*& seq.counters |-> ?c
+    &*& c != null &*& cap > 0 &*& n >= 0 &*& n <= cap &*& cap == c.length
+    &*& array_slice_deep(c, 0, n, SingleCounterInv, unit, _, _)
+    &*& array_slice(c, n, c.length, ?rest) &*& all_eq(rest, null) == true;
+
+@*/
+```
+
+This predicate is the basis for verifying all operations of the `CounterSequence` class, being present in most of their pre-condition and all of their post-conditions, and it states the following:
+- the sequence's `numCounters` field points to a valid value, which is greater or equal to 0 (a sequence can have 0 or more counters);
+- the sequence's `counters` array points to a valid value, which is not `null`;
+- the sequence's `capacity` field points to a valid value, which is greater than zero (this sequence can hold at least one counter);
+- the caller possesses every counter from positions 0 to `numCounters - 1` , and all counters in said positions respect the `SingleCounterInv` predicate (so, each counter in those positions is a valid counter), represented by the `array_slice_deep`;
+- the caller possesses every counter from positions `numCounters` to `capacity`, and all those values are `null` (represented by the `array_slice`).
+
+Together, these conditions ensure that this is a sequence with capacity for at least one counter, storing valid counters in adjacent positions, and a position either holds a valid counter or `null`.
 
 == Exercise $hat(4, hat: "santa")$
 <exercise-4>
+This exercise covers the verification of all previously implemented `CounterSequence` operations. For each of them, the pre-conditions, post-conditions and necessary `open` and `close` statements are specified.
+
+We start by defining a helper predicate:
+<greater-than-zero-pred>
+```java
+//@ predicate GreaterThanZero(unit a, int n; unit b) = b == unit &*& n > 0;
+```
+This simply states that every element in an array is strictly greater than 0. It is useful for one constructor of `CounterSequence`, and has `unit` in its signature because it is going to be passed to `array_slice_deep`, much like #link(<single-counter-inv>)[our `SingleCounterInv` predicate], defined in #link(<exercise-3>)[Exercise 3].
+
+== The Constructors
+Both constructors initialize an instance of `CounterSequence`, and have the same bases, but some particular aspects differ:
+
+The first constructor takes an integer representing the capacity of the sequence to be built. Its contract specification in Verifast is as follows: #link(<diamond-filled-meaning>)[$hat(#sym.diamond.filled, hat: "santa")$]
+```java
+public CounterSequence(int cap)
+    //@ requires cap > 0;
+    //@ ensures CounterSeqInv(this, 0, cap);
+    {
+        //constructor logic
+    }
+```
+
+The pre-condition states that this sequence must have a capacity of at least one element, and, as guaranteed by the post-condition, the caller holds a valid `CounterSequence` instance with no counters and the specified capacity.
+
+\
+
+The second constructor takes an array representing the values of each Counter in the sequence; for example, a `CounterSequence` built via this method with the array `[3, 5, 6]` would have three counters, with values 3, 5 and 6 respectively (it would also have capacity for three counters). #link(<diamond-filled-meaning>)[$hat(#sym.diamond.filled, hat: "santa")$]
+
+```java
+public CounterSequence(int[] arr)
+    //@ requires arr.length > 0 &*& array_slice_deep(arr, 0, arr.length, GreaterThanZero, unit, _, _);
+    //@ ensures CounterSeqInv(this, arr.length, arr.length);
+    {
+        //constructor logic
+    }
+```
+
+As such, the pre-condition states that the array's length has got to be at least 1, and all values in the array must be greater than zero, because a counter cannot hold a value less than or equal to zero. Here is where #link(<greater-than-zero-pred>)[our `GreaterThanZero` predicate] comes into play.
+
+Moreover, this method's body contains a loop, for which Verifast requires an invariant. Our loop invariant for this method is defined as such:
+```java
+/*@ invariant this.counters |-> ?c
+        &*& c != null
+        &*& arr.length == c.length
+        &*& array_slice_deep(c, 0, i, SingleCounterInv, unit, _, _)
+        &*& array_slice(c, i, c.length, ?rest) &*& all_eq(rest, null) == true
+        &*& array_slice_deep(arr, 0, arr.length, GreaterThanZero, unit, _, _);@*/
+
+```
+This simply means:
+- the caller still holds the possession of the sequence's `counters` field (and it points to a non-`null` value);
+- the input array's length is the same as that of the `counters` array;
+- on each iteration, all the counters from the `counters` array from positions 0 to `i-1` are valid counters (represented by the first `array_slice_deep`);
+- likewise, all counters from positions `i` to `counters.length-1` are `null` (represented by the `array_slice`);
+- all the elements in the input array are still greater than zero (represented by the second `array_slice_deep`).
+
+== The Length Operation <the-length-operation>
+The contract for the `CounterSequence`'s `length()` method is as follows:
+```java
+public int length()
+    //@ requires CounterSeqInv(this, ?n, ?c);
+    //@ ensures CounterSeqInv(this, n, c) &*& result == n;
+    {
+        return this.numCounters;
+    }
+```
+It is as simple as stating that the caller possesses the heap chunk for that `CounterSequence`, which is valid by definition of the predicate, and that, upon returning, the caller still holds that heap chunk, with the exact same values (given that none of its fields has changed) and that the result is equal to the number of counters in the sequence.
+
+== The Capacity Operation
+Similar to #link(<the-length-operation>)[the `length()` method], the contract for the `CounterSequence`'s `capacity()` is as follows:
+```java
+public int capacity()
+    //@ requires CounterSeqInv(this, ?n, ?c);
+    //@ ensures CounterSeqInv(this, n, c) &*& result == c;
+    {
+        return this.capacity;
+    }
+```
+These conditions state that the caller possesses the heap chunk for that `CounterSequence`, which is valid by definition of the predicate, and that, upon returning, the caller still holds that heap chunk, with the exact same values (given that none of its fields has changed) and that the result is equal to the capacity of the sequence.
+
+== The Get Counter Operation
+The specification for the `CounterSequence`'s `getCounter()` method is as follows:
+```java
+public int getCounter(int i)
+    //@ requires CounterSeqInv(this, ?n, ?cap) &*& i >= 0 &*& i < n;
+    //@ ensures CounterSeqInv(this, n, cap) &*& result >= 0;
+    {
+        int res = counters[i].getVal();
+        //@open CounterInv(?p, res, ?l, ?o);
+        return res;
+    }
+```
+Very much like the two operations above, the pre-condition states that the caller holds a valid heap chunk for the sequence, and the post-condition states that the caller still maintains the chunk, with the exact same values for its fields. The post-condition also states that the result is greater or equal than zero, which makes sense because of the counter specification: according to the handout, its value can never be greater than zero.
+
+What is worth mentioning about this implementation is the `open` statement inside of the body. It is needed because it states that some counter `p` with value `res`, limit `l` and overflow `o` is valid and held by the caller. Without it, Verifast cannot prove the condition `res >= 0`. With this `open` statement, Verifast is sure that `res` is indeed greater or equal than zero, because it is a valid limit for `p`. 
+
+== Adding and Removing Counters
+The following operations involve adding or removing counters, and their specification is mostly the same, with some important distinctions.
+
+Below is our contract for verifying the addition of a counter #link(<diamond-filled-meaning>)[$hat(#sym.diamond.filled, hat: "santa")$]
+:
+```java
+public int addCounter(int limit)
+    //@ requires CounterSeqInv(this, ?n, ?c) &*& limit > 0 &*& n < c;
+    //@ ensures CounterSeqInv(this, n + 1, c) &*& result == n;
+    {
+        //logic to adding a counter
+    }
+```
+The pre-condition states that the caller holds a valid counter sequence, the limit of the counter to add is greater than zero (so as to fit the specification of a counter) and that the sequence is not full (via the condition `n < c`). The post-condition states that the caller still holds a valid heap chunk for the sequence, but with `n + 1` instead of `n`, because the number of counters has increased by one after this operation. It also states that the result is equal to `n`, the number of counters before the addition.
+
+Interestingly, the newly added counter is also guaranteed to be valid, by definition of `CounterSeqInv` (included in the post-condition).
+
+Having this specification in mind, the simple removal of a counter (that is, the non order-preserving version) is very straightforward: #link(<diamond-filled-meaning>)[$hat(#sym.diamond.filled, hat: "santa")$]
+
+```java
+public void remCounter(int pos)
+    //@ requires CounterSeqInv(this, ?n, ?c) &*& n > 0 &*& pos >= 0 &*& pos < n;
+    //@ ensures CounterSeqInv(this, n - 1, c);
+    {
+        //logic for removing a counter
+    }
+```
+
+It takes a very similar approach to the pre and post-conditions of adding a counter, but nothing needs to be said about the result in the post-conditions (since this is a `void` method), and the post-condition has `n-1` instead of `n+1` because the number of counters has decreased by one after the removal.
+
+The exact same can be said for the order-preserving version of a removal, which is defined as follows: #link(<diamond-stroked-meaning>)[$hat(#sym.diamond.stroked, hat: "santa")$]
 
 
+```java
+public void remCounterOP(int pos)
+    //@ requires CounterSeqInv(this, ?n, ?c) &*& n > 0 &*& pos >= 0 &*& pos < n;
+    //@ ensures CounterSeqInv(this, n - 1, c);
+    {
+        int i = pos;
 
+        this.counters[pos] = null;
+        while (i < this.numCounters - 1)
+        /*@ invariant this.numCounters |-> n
+        &*& this.counters |-> ?co &*& co != null
+        &*& co.length == c
+        &*& array_slice_deep(co, 0, i, SingleCounterInv, unit, _, _)
+        &*& co[i] |-> ?ci &*& ci == null
+        &*& array_slice_deep(co, i + 1, n, SingleCounterInv, unit, _, _)
+        &*& array_slice(co, n, co.length, ?rest) &*& all_eq(rest, null) == true;
+        @*/
+        {
+            this.counters[i] = this.counters[i+1];
+            this.counters[i+1] = null;
+            i++;
+        }
+
+        this.numCounters--;
+    }
+```
+
+However, what is worth noting here, and what made this, in our opinion, one of the hardest operations in this project to verify, is the loop used in order to preserve the order; more specifically, defining the loop invariant required by Verifast.
+
+Our invariant states that, across every iteration, these conditions hold:
+- the caller holds the fields for the number of counters and the array of counters itself, the latter of which is not `null`;
+- the length of the array of counters is equal to the capacity of the sequence established in the pre-condition;
+- all counters from positions 0 to `i-1` of the array hold valid, non-`null` counters;
+- the counter at position `i` is null (which also gives us permission to write to position `i`);
+- all counters from positions `i+1` to `numCounters-1` are valid, non-`null` counters (which also gives us access to read position `i+1`);
+- all counters from `numCounters` to the capacity of the sequence are null.
+
+This ensures the heap chunks are still valid, even with the position switching of all the counters involved in the loop, for each iteration. It helped us to look at this visually:
+
+#[
+  #show raw: set text(size: 6pt)
+  #let cell(body) = rect(
+    width: 100%,
+    height: 100%,
+    inset: 4pt,
+    fill: rgb("#FFF0F6"),
+    stroke: rgb("#E8BDD2"),
+    align(center + horizon, body),
+  )
+
+  #text(size: 6.6pt)[
+    #grid(
+      columns:(1fr,) * 9,
+      rows: (42pt),
+      cell[0 (not `null`)],
+      cell[... (not `null`)],
+      cell[i-1 (not `null`)],
+      cell[i (`null`)],
+      cell[i+1 (not `null`)],
+      cell[... (not `null`)],
+      cell[`numCounters - 1` (not `null`)],
+      cell[... (`null`)],
+      cell[`capacity-1` (`null`)]
+    )
+  ]
+]
+
+Note that ... represents every position in the array between its predecessor and its successor in the figure, in an array of arbitrary length.
+
+== Incrementing and Decrementing a specific Counter
+
+To wrap up #link(<exercise-4>)[Exercise 4], we specify the verification for incrementing and decrementing counters. Their contracts are as shown below:
+```java
+public void increment(int i, int val)
+    //@ requires CounterSeqInv(this, ?n, ?c) &*& i >= 0 &*& i < n &*& val > 0;
+    //@ ensures CounterSeqInv(this, n, c);
+    {
+        this.counters[i].incr(val);
+    }
+
+
+    public void decrement(int i, int val)
+    //@ requires CounterSeqInv(this, ?n, ?c) &*& i >= 0 &*& i < n &*& val > 0;
+    //@ ensures CounterSeqInv(this, n, c);
+    {
+        this.counters[i].decr(val);
+    }
+```
+
+These contracts are the exact same, stating that:
+- before calling, the caller holds a valid heap chunk to a sequence of counters, the index of the counter to affect is within the bounds of the valid counters of the sequence (positions 0 to `numCounters-1`) and, just like every other counter, its value is greater than zero;
+- after the operation, the caller still holds the heap chunk for that sequence, with the exact same values; although one single counter had its value changed, the fields of the sequence remain the same.
+
+It is worth noting that the post-condition states that, even after the operation, the counter is valid (i.e. its value is greater than zero), by definition of `CounterSeqInv`, which checks all elements in the array of counters.
+  
+#text(size: 7pt)[
+$hat(#sym.diamond.stroked, hat: "santa")$
+Some comments have been omitted to make this report less cluttered; however, they are present in the submitted Java file. The remainder of the code is the same in the file and in this report.
+<diamond-stroked-meaning>
+
+
+$hat(#sym.diamond.filled, hat: "santa")$ The logic of this method has been commented out to make this report less cluttered; however, it is present in the submitted Java file. 
+<diamond-filled-meaning>
+
+]
 
 = Concurrent Counter Sequence
 

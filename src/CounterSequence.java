@@ -88,7 +88,6 @@ class Counter {
     seq.numCounters |-> n &*& seq.capacity |-> cap &*& seq.counters |-> ?c
     &*& c != null &*& cap > 0 &*& n >= 0 &*& n <= cap &*& cap == c.length
     &*& array_slice_deep(c, 0, n, SingleCounterInv, unit, _, _)
-    //to bea: lecture 10, slide 71 VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV
     &*& array_slice(c, n, c.length, ?rest) &*& all_eq(rest, null) == true;
 
 @*/
@@ -134,7 +133,6 @@ public class CounterSequence {
         //every counter we have already initialied is valid
         &*& array_slice_deep(c, 0, i, SingleCounterInv, unit, _, _)
         //every counter we have not yet initialized is null
-        //to bea: lecture 10, slide 71 VVVVVVVVVVVVVVVVVVVVVVVVVVVVVV
         &*& array_slice(c, i, c.length, ?rest) &*& all_eq(rest, null) == true
         //all elements in arr are greater than zero (because they are limits)
         &*& array_slice_deep(arr, 0, arr.length, GreaterThanZero, unit, _, _);
@@ -204,7 +202,6 @@ public class CounterSequence {
          the counter at position i is null,
          all the counters from i + 1 to n are valid
          and all the counters from n to the end are null
-         (and some other checks to ensure CounterSeqInv still holds)
          */
         while (i < this.numCounters - 1)
         /*@ invariant this.numCounters |-> n
