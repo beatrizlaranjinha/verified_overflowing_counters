@@ -49,10 +49,10 @@ class CCSeq {
     }
 
     public int getCounter(int i)
-    //@ requires [?f]CCSeqInv(this);
-    //@ ensures [f]CCSeqInv(this) &*& result >= -1;
+    //@ requires CCSeqInv(this);
+    //@ ensures CCSeqInv(this) &*& result >= -1;
     {
-        //@ open [f]CCSeqInv(this);
+        //@ open CCSeqInv(this);
 
         mon.lock();
         //@ open CCSeq_shared_state(this)();
@@ -66,16 +66,16 @@ class CCSeq {
         //@ close CCSeq_shared_state(this)();
         mon.unlock();
 
-        //@ close [f]CCSeqInv(this);
+        //@ close CCSeqInv(this);
 
         return res;
     }
 
     public void incr(int i, int val)
-    //@ requires [?f]CCSeqInv(this) &*& val > 0;
-    //@ ensures [f]CCSeqInv(this);
+    //@ requires CCSeqInv(this) &*& val > 0;
+    //@ ensures CCSeqInv(this);
     {
-        //@ open [f]CCSeqInv(this);
+        //@ open CCSeqInv(this);
 
         mon.lock();
         //@ open CCSeq_shared_state(this)();
@@ -87,13 +87,13 @@ class CCSeq {
         //@ close CCSeq_shared_state(this)();
         mon.unlock();
 
-        //@ close [f]CCSeqInv(this);
+        //@ close CCSeqInv(this);
     }
     public void decr(int i, int val)
-    //@ requires [?f]CCSeqInv(this) &*& val > 0;
-    //@ ensures [f]CCSeqInv(this);
+    //@ requires CCSeqInv(this) &*& val > 0;
+    //@ ensures CCSeqInv(this);
     {
-        //@ open [f]CCSeqInv(this);
+        //@ open CCSeqInv(this);
 
         mon.lock();
         //@ open CCSeq_shared_state(this)();
@@ -105,13 +105,13 @@ class CCSeq {
         //@ close CCSeq_shared_state(this)();
         mon.unlock();
 
-        //@ close [f]CCSeqInv(this);
+        //@ close CCSeqInv(this);
     }
     public int addCounter(int limit)
-    //@ requires [?f]CCSeqInv(this) &*& limit > 0;
-    //@ ensures [f]CCSeqInv(this) &*& result >= 0;
+    //@ requires CCSeqInv(this) &*& limit > 0;
+    //@ ensures CCSeqInv(this) &*& result >= 0;
     {
-        //@ open [f]CCSeqInv(this);
+        //@ open CCSeqInv(this);
 
         mon.lock();
         //@ open CCSeq_shared_state(this)();
@@ -120,8 +120,9 @@ class CCSeq {
         /*@ invariant
             this.seq |-> ?s &*& s != null &*&
             CounterSeqInv(s, ?n, ?cap) &*&
-            [f]this.notFull |-> ?nf &*& nf != null &*&
-            [f]cond(nf, CCSeq_shared_state(this), CCSeq_not_full(this));
+            this.notFull |-> ?nf &*& nf != null &*&
+            cond(nf, CCSeq_shared_state(this), CCSeq_not_full(this));
+
         @*/
         {
             //@ close CCSeq_shared_state(this)();
@@ -143,16 +144,16 @@ class CCSeq {
         notEmpty.signal();
 
         mon.unlock();
-        //@ close [f]CCSeqInv(this);
+        //@ close CCSeqInv(this);
 
         return res;
     }
 
     public void remCounter(int pos)
-    //@ requires [?f]CCSeqInv(this);
-    //@ ensures [f]CCSeqInv(this);
+    //@ requires CCSeqInv(this);
+    //@ ensures CCSeqInv(this);
     {
-        //@ open [f]CCSeqInv(this);
+        //@ open CCSeqInv(this);
 
         mon.lock();
         //@ open CCSeq_shared_state(this)();
@@ -161,8 +162,8 @@ class CCSeq {
         /*@ invariant
             this.seq |-> ?s &*& s != null &*&
             CounterSeqInv(s, ?n, ?cap) &*&
-            [f]this.notEmpty |-> ?ne &*& ne != null &*&
-            [f]cond(ne, CCSeq_shared_state(this), CCSeq_not_empty(this));
+            this.notEmpty |-> ?ne &*& ne != null &*&
+            cond(ne, CCSeq_shared_state(this), CCSeq_not_empty(this));
         @*/
         {
             //@ close CCSeq_shared_state(this)();
@@ -187,6 +188,6 @@ class CCSeq {
         }
 
         mon.unlock();
-        //@ close [f]CCSeqInv(this);
+        //@ close CCSeqInv(this);
     }
 }
