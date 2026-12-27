@@ -273,7 +273,7 @@ public int getCounter(int i)
         return res;
     }
 ```
-Very much like the two operations above, the pre-condition states that the caller holds a valid heap chunk for the sequence, and the post-condition states that the caller still maintains the chunk, with the exact same values for its fields. The post-condition also states that the result is greater or equal than zero, which makes sense because of the counter specification: according to the handout, its value cannot be negative.
+Very much like the two operations above, the pre-condition states that the caller holds a valid heap chunk for the sequence, and the post-condition states that the caller still maintains the chunk, with the exact same values for its fields. The post-condition also states that the result is greater or equal than zero, which makes sense because of the counter's specification: according to the handout, its value cannot be negative.
 
 The open statement exposes the fields and logical properties of CounterInv. Without it, VeriFast cannot prove that res >= 0. By opening the predicate, VeriFast obtains the property that the counter value is non-negative, allowing it to verify the post-condition.
 
