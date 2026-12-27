@@ -149,7 +149,7 @@ Neither the limit nor the overflow flag changes. Therefore, the representation i
 
 == Exercise $hat(3, hat: "santa")$
 <exercise-3>
-This exercise concerns the creation of predicates that help verify a `CounterSequence`. We started by following the handout's suggestion and implementing a helper predicate: 
+This exercise concerns the creation of predicates that help verify a `CounterSequence`. We started by following the handout's suggestion and implementing a helper predicate:
 <single-counter-inv>
 ```java
 /*@ predicate SingleCounterInv(unit a, Counter c; unit n) =
@@ -273,9 +273,9 @@ public int getCounter(int i)
         return res;
     }
 ```
-Very much like the two operations above, the pre-condition states that the caller holds a valid heap chunk for the sequence, and the post-condition states that the caller still maintains the chunk, with the exact same values for its fields. The post-condition also states that the result is greater or equal than zero, which makes sense because of the counter specification: according to the handout, its value can never be greater than zero.
+Very much like the two operations above, the pre-condition states that the caller holds a valid heap chunk for the sequence, and the post-condition states that the caller still maintains the chunk, with the exact same values for its fields. The post-condition also states that the result is greater or equal than zero, which makes sense because of the counter specification: according to the handout, its value cannot be negative.
 
-What is worth mentioning about this implementation is the `open` statement inside of the body. It is needed because it states that some counter `p` with value `res`, limit `l` and overflow `o` is valid and held by the caller. Without it, Verifast cannot prove the condition `res >= 0`. With this `open` statement, Verifast is sure that `res` is indeed greater or equal than zero, because it is a valid limit for `p`. 
+The open statement exposes the fields and logical properties of CounterInv. Without it, VeriFast cannot prove that res >= 0. By opening the predicate, VeriFast obtains the property that the counter value is non-negative, allowing it to verify the post-condition.
 
 == Adding and Removing Counters
 The following operations involve adding or removing counters, and their specification is mostly the same, with some important distinctions.
@@ -404,14 +404,14 @@ These contracts are the exact same, stating that:
 - after the operation, the caller still holds the heap chunk for that sequence, with the exact same values; although one single counter had its value changed, the fields of the sequence remain the same.
 
 It is worth noting that the post-condition states that, even after the operation, the counter is valid (i.e. its value is greater than zero), by definition of `CounterSeqInv`, which checks all elements in the array of counters.
-  
+
 #text(size: 7pt)[
 $hat(#sym.diamond.stroked, hat: "santa")$
 Some comments have been omitted to make this report less cluttered; however, they are present in the submitted Java file. The remainder of the code is the same in the file and in this report.
 <diamond-stroked-meaning>
 
 
-$hat(#sym.diamond.filled, hat: "santa")$ The logic of this method has been commented out to make this report less cluttered; however, it is present in the submitted Java file. 
+$hat(#sym.diamond.filled, hat: "santa")$ The logic of this method has been commented out to make this report less cluttered; however, it is present in the submitted Java file.
 <diamond-filled-meaning>
 
 ]
